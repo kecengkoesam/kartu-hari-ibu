@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Kartu Ucapan Hari Ibu</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Quicksand:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --plum: #3d1428;
+        --plum-2: #571f3a;
+        --rose: #b4556e;
+        --rose-soft: #e8b4bc;
+        --blush: #f7e3e0;
+        --blush-2: #efd0d4;
+        --gold: #c9a24b;
+        --gold-soft: #e6cf9a;
+        --ink: #4a2436;
+        --paper: #fff8f5;
+        /* frame tiap slide & cover: rasio persis 9:16.
+           Lebar frame = lebar layar, kecuali layar lebih lebar dari
+           9:16 maka dibatasi tinggi layar (56.25dvh = 9/16 x 100dvh).
+           Di Android yang lebih tinggi dari 9:16 (mis. 390x844),
+           frame 390x693.3 di tengah, sisa +-75.3px atas/bawah diisi
+           perpanjangan blur foto yang sama (bukan bar kosong). */
+        --fw: min(100vw, 56.25svh);
+        --fw: min(100vw, 56.25dvh);
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: auto; }
+      body {
+        margin: 0;
+        font-family: "Quicksand", system-ui, sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(60rem 40rem at 15% 0%, #6b2a47 0%, transparent 60%),
+          radial-gradient(60rem 40rem at 85% 100%, #6b2a47 0%, transparent 60%),
+          var(--plum);
+        overflow: hidden; /* terkunci sampai cover dibuka */
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      body.opened { overflow: auto; }
+      button { min-height: 2.75rem; font-family: inherit; cursor: pointer; }
+      img { display: block; max-width: 100%; }
+
+      /* ---------- progress + kelopak ---------- */
+      #progress {
+        position: fixed; inset: 0 auto auto 0; height: 3px; width: 0;
+        background: linear-gradient(90deg, var(--gold), var(--rose-soft));
+        z-index: 60; opacity: 0; transition: opacity .6s, width .18s linear;
+      }
+      body.opened #progress { opacity: 1; }
+      #petals { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; opacity: 0; transition: opacity 1.2s; }
+      body.opened #petals { opacity: 1; }
+      .petal {
+        position: absolute; top: -4vh;
+        background: radial-gradient(circle at 30% 30%, #f6cdd4, #dd8fa0);
+        border-radius: 80% 0 80% 0;
+        opacity: .75;
+        animation: fall linear infinite;
+      }
+      @keyframes fall {
+        0% { transform: translate3d(0, -4vh, 0) rotate(0deg); }
+        50% { transform: translate3d(3.5vw, 52vh, 0) rotate(190deg); }
+        100% { transform: translate3d(-2vw, 108vh, 0) rotate(360deg); }
+      }
+
+      /* ---------- COVER undangan ---------- */
+      #cover {
+        position: fixed; inset: 0; z-index: 50;
+        height: 100svh; height: 100dvh;
+        display: grid; place-items: center;
+        overflow: hidden;
+        background: var(--plum);
+      }
+      /* perpanjangan latar di luar frame 9:16: blur foto slide itu
+         sendiri + gradasi plum, menyatu dengan frame di tengah */
+      .ext {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        object-fit: cover;
+        filter: blur(28px) brightness(.52) saturate(1.12);
+        transform: scale(1.18);
+        z-index: 0;
+      }
+      .ext-shade {
+        position: absolute; inset: 0; z-index: 1; pointer-events: none;
+        background:
+          radial-gradient(120% 90% at 50% 50%, transparent 42%, rgba(43,12,28,.55) 100%),
+          linear-gradient(180deg, rgba(61,20,40,.32), rgba(43,12,28,.62));
+      }
+      /* frame 9:16: semua komposisi foto/judul/teks di dalam sini */
+      .frame {
+        position: relative; z-index: 2; flex: none;
+        width: var(--fw); aspect-ratio: 9 / 16;
+        max-height: 100svh; max-height: 100dvh;
+        overflow: hidden;
+        border-radius: 14px;
+        background: var(--plum);
+        box-shadow: 0 24px 70px rgba(0,0,0,.5), 0 0 0 1px rgba(230,207,154,.35);
+      }
+      .cover-frame {
+        background: transparent;
+        perspective: 1600px;
+        transition: box-shadow 1.4s ease;
+      }
+      #cover .ext, #cover .ext-shade { transition: opacity 1.7s ease; }
+      #cover.opening .ext, #cover.opening .ext-shade { opacity: 0; }
+      #cover.opening .cover-frame { box-shadow: 0 24px 70px rgba(0,0,0,0), 0 0 0 1px rgba(230,207,154,0); }
+      .door {
+        position: absolute; top: 0; bottom: 0; width: 50.5%;
+        overflow: hidden;
+        transition: transform 1.95s cubic-bezier(.65, 0, .18, 1);
+        will-change: transform;
+        backface-visibility: hidden;
+        box-shadow: 0 0 60px rgba(0,0,0,.45);
+      }
+      .door.left { left: 0; transform-origin: left center; }
+      .door.right { right: 0; transform-origin: right center; transition-delay: .08s; }
+      .door img {
+        position: absolute; top: 0; height: 100%;
+        width: var(--fw); max-width: none;
+        object-fit: cover; object-position: center;
+      }
+      .door.left img { left: 0; }
+      .door.right img { right: 0; }
+      .door::after {
+        content: ""; position: absolute; inset: 0;
+        background: linear-gradient(180deg, rgba(61,20,40,.18), rgba(61,20,40,.42));
+      }
+      .door.left::before, .door.right::before {
+        content: ""; position: absolute; top: 0; bottom: 0; width: 2px; z-index: 2;
+        background: linear-gradient(180deg, transparent, var(--gold-soft), transparent);
+      }
+      .door.left::before { right: 0; }
+      .door.right::before { left: 0; }
+      #cover.opening .door.left { transform: rotateY(-104deg); }
+      #cover.opening .door.right { transform: rotateY(104deg); }
+      #cover.gone { display: none; }
+
+      .cover-inner {
+        position: absolute; inset: 0; z-index: 3;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; padding: 2rem 1.5rem 2.4rem;
+        color: var(--paper);
+        transition: opacity .7s cubic-bezier(.22, 1, .36, 1), transform .7s cubic-bezier(.22, 1, .36, 1);
+      }
+      .cover-inner > * { animation: coverIn 1.15s cubic-bezier(.22, 1, .36, 1) both; }
+      .cover-inner > *:nth-child(2) { animation-delay: .14s; }
+      .cover-inner > *:nth-child(3) { animation-delay: .3s; }
+      .cover-inner > *:nth-child(4) { animation-delay: .46s; }
+      .cover-inner > *:nth-child(5) { animation-delay: .62s; }
+      .cover-inner > *:nth-child(6) { animation-delay: .78s; }
+      @keyframes coverIn {
+        from { opacity: 0; transform: translateY(22px); filter: blur(5px); }
+        to { opacity: 1; transform: none; filter: blur(0); }
+      }
+      #cover.opening .cover-inner { opacity: 0; transform: scale(.94) translateY(10px); pointer-events: none; }
+      .cover-eyebrow {
+        font-size: .8rem; font-weight: 600; letter-spacing: .34em; text-transform: uppercase;
+        color: var(--gold-soft); margin: 0 0 .4rem; text-shadow: 0 2px 14px rgba(0,0,0,.6);
+      }
+      .cover-title {
+        font-family: "Great Vibes", cursive; font-weight: 400;
+        font-size: calc(var(--fw) * .138); line-height: 1.08; margin: 0;
+        text-shadow: 0 4px 30px rgba(0,0,0,.65);
+      }
+      .cover-sub {
+        font-family: "Playfair Display", serif; font-style: italic;
+        font-size: clamp(1rem, calc(var(--fw) * .044), 1.3rem); margin: .7rem 0 0;
+        color: #fbe9e7; text-shadow: 0 2px 16px rgba(0,0,0,.7);
+        max-width: 26rem;
+      }
+      .cover-date {
+        margin: 1.15rem 0 0; display: flex; align-items: center; gap: .9rem;
+        font-weight: 600; letter-spacing: .22em; font-size: .85rem; color: var(--gold-soft);
+        text-shadow: 0 2px 12px rgba(0,0,0,.7);
+      }
+      .cover-date::before, .cover-date::after {
+        content: ""; height: 1px; width: 3rem;
+        background: linear-gradient(90deg, transparent, var(--gold-soft));
+      }
+      .cover-date::after { background: linear-gradient(90deg, var(--gold-soft), transparent); }
+      #open-btn {
+        margin-top: 2.1rem;
+        display: inline-flex; align-items: center; gap: .6rem;
+        padding: .85rem 2rem; border-radius: 999px;
+        border: 1px solid var(--gold-soft);
+        background: linear-gradient(180deg, #a83e5c, #7e2a47);
+        color: #fff; font-size: 1.02rem; font-weight: 700; letter-spacing: .04em;
+        box-shadow: 0 12px 34px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);
+        animation: coverIn 1.15s cubic-bezier(.22, 1, .36, 1) .62s both;
+        transition: transform .35s cubic-bezier(.22, 1, .36, 1), box-shadow .35s ease;
+      }
+      #open-btn:active { transform: scale(.97); }
+      @keyframes pulse {
+        0%, 100% { box-shadow: 0 12px 34px rgba(0,0,0,.45), 0 0 0 0 rgba(230,207,154,.55); }
+        50% { box-shadow: 0 12px 34px rgba(0,0,0,.45), 0 0 0 14px rgba(230,207,154,0); }
+      }
+
+      /* ---------- isi kartu: tiap bagian fullscreen ---------- */
+      main {
+        width: 100%; margin: 0; position: relative; z-index: 1;
+      }
+      .slide {
+        height: 100svh; height: 100dvh;
+        min-height: 100svh; min-height: 100dvh;
+        display: grid; place-items: center;
+        text-align: center; color: #fff8f5;
+        padding: 0;
+        position: relative; overflow: hidden;
+        background: var(--plum);
+      }
+      .slide .bg {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        object-fit: cover;
+      }
+      /* Crop di dalam frame 9:16 (foto slide 1/2 lebih tinggi dari
+         frame, jadi object-position benar-benar menggeser jendela crop).
+         Slide 1: start crop dinaikkan dari 50% ke 28% — jendela crop
+         mulai lebih ke atas pada foto sumber, wajah ibu duduk lebih
+         rendah di frame awal sehingga lebih lama terlihat sebelum
+         keluar tepi atas saat auto-scroll turun; tiga minuman
+         (+-52–67% tinggi frame) dan lilin kue (+-63%) tetap terang
+         di atas judul (+-74%). */
+      #slide-1 .bg { object-position: 50% 28%; transform-origin: 50% 32%; }
+      #slide-2 .bg { object-position: 50% 30%; }
+      /* slide 4: foto keluarga lebar (1052x592) di dalam karangan
+         bunga berbentuk PERSEGI PANJANG. Rasio bingkai foto persis
+         rasio foto aslinya + object-fit: contain, jadi foto tampil
+         UTUH — semua orang masuk, tidak ada crop sama sekali.
+         Sisa frame 9:16 diisi perpanjangan blur foto yang sama. */
+      #slide-4 .bg-blur {
+        object-position: 50% 42%;
+        filter: blur(30px) brightness(.5) saturate(1.15);
+        transform: scale(1.18);
+        animation: none;
+      }
+      #slide-4 .shade {
+        background: linear-gradient(180deg,
+          rgba(43,12,28,.2) 0%, transparent 30%, transparent 52%,
+          rgba(43,12,28,.55) 76%, rgba(43,12,28,.94) 92%);
+      }
+      .photo-rect {
+        /* left 3% + width 94% = tepat di tengah, tanpa transform
+           agar tidak tertimpa transform animasi .reveal */
+        position: absolute; top: 9%; left: 3%;
+        width: 94%; z-index: 2;
+      }
+      .photo-rect .photo-inner {
+        position: relative;
+        border-radius: 16px; padding: 7px;
+        background: linear-gradient(160deg, #f3dfae, #c9a24b 45%, #e6cf9a 70%, #a97f33);
+        box-shadow: 0 22px 50px rgba(0,0,0,.55),
+                    inset 0 0 0 1px rgba(255,248,230,.75),
+                    inset 0 0 0 3px rgba(122,84,28,.35);
+      }
+      .photo-rect img {
+        width: 100%;
+        aspect-ratio: 1052 / 592; /* persis rasio foto asli: tanpa crop */
+        object-fit: contain;
+        border-radius: 10px;
+        background: #2b0c1c;
+      }
+      /* rumpun bunga di empat sudut bingkai persegi panjang —
+         menempel di tepi bingkai, tidak menutupi wajah siapa pun */
+      .photo-rect .corner {
+        position: absolute; z-index: 3; pointer-events: none;
+        width: calc(var(--fw) * .2); height: auto;
+        filter: drop-shadow(0 4px 8px rgba(0,0,0,.45));
+      }
+      .photo-rect .c-tl { top: -17px; left: -15px; }
+      .photo-rect .c-tr { top: -17px; right: -15px; transform: scaleX(-1); }
+      .photo-rect .c-bl { bottom: -17px; left: -15px; transform: scaleY(-1); }
+      .photo-rect .c-br { bottom: -17px; right: -15px; transform: scale(-1, -1); }
+      #slide-4 .content { padding-bottom: 2.6rem; }
+      /* slide 3: foto grup rasio 3:4 — ditampilkan utuh agar tidak ada
+         wajah yang terpotong; sisa layar diisi perpanjangan blur elegan
+         dari foto yang sama (tanpa bar kosong, tanpa stretch) */
+      #slide-3 .bg-blur {
+        object-position: 50% 38%;
+        filter: blur(30px) brightness(.5) saturate(1.15);
+        transform: scale(1.18);
+        animation: none;
+      }
+      /* catatan: yang 3:4 adalah foto grup ini sendiri (ditampilkan
+         utuh pada rasio aslinya), bukan frame slide-nya (9:16) */
+      #slide-3 .photo-main {
+        position: absolute; top: 2.5%; left: 50%;
+        transform: translateX(-50%);
+        width: 88%;
+        aspect-ratio: 3 / 4;
+        border-radius: 12px;
+        object-fit: cover;
+        /* tepi bawah foto melebur halus ke latar blur */
+        -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent 100%);
+        mask-image: linear-gradient(180deg, #000 86%, transparent 100%);
+      }
+      /* shade slide 3: ringan di area foto, menguat di area teks */
+      #slide-3 .shade {
+        background: linear-gradient(180deg,
+          rgba(43,12,28,.1) 0%, transparent 26%, transparent 58%,
+          rgba(43,12,28,.52) 74%, rgba(43,12,28,.92) 90%);
+      }
+      .slide .shade {
+        position: absolute; inset: 0;
+        background: linear-gradient(180deg,
+          rgba(43,12,28,.12) 0%, transparent 30%,
+          rgba(43,12,28,.42) 58%, rgba(43,12,28,.92) 84%);
+      }
+      /* shade slide 1 hanya menggelapkan area lantai di bawah kue,
+         agar minuman dan lilin tetap terang dan terbaca jelas */
+      #slide-1 .shade {
+        background: linear-gradient(180deg,
+          rgba(43,12,28,.05) 0%, transparent 34%, transparent 62%,
+          rgba(43,12,28,.18) 72%, rgba(43,12,28,.68) 84%,
+          rgba(43,12,28,.92) 95%);
+      }
+      /* blok teks slide 1 dibuat ringkas dan menempel di bawah,
+         tidak menutupi kue/minuman */
+      #slide-1 .content { padding-top: .5rem; padding-bottom: 1.2rem; }
+      #slide-1 h2 { font-size: calc(var(--fw) * .1); margin-bottom: .4rem; }
+      #slide-1 p.lead { font-size: clamp(.94rem, calc(var(--fw) * .041), 1.08rem); line-height: 1.55; }
+      #slide-1 .ornament { margin-top: .6rem; }
+      .slide .content {
+        position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+        width: 100%;
+        padding: 1.5rem 1.7rem 2rem;
+        display: flex; flex-direction: column; align-items: center;
+      }
+      .slide h2 {
+        font-family: "Great Vibes", cursive; font-weight: 400;
+        font-size: calc(var(--fw) * .115); line-height: 1.12; margin: 0 0 .8rem;
+        color: #ffd9de; text-shadow: 0 3px 26px rgba(0,0,0,.65);
+      }
+      .slide p.lead {
+        font-size: clamp(.98rem, calc(var(--fw) * .043), 1.16rem); line-height: 1.8; font-weight: 500;
+        max-width: 32rem; margin: 0;
+        text-shadow: 0 2px 16px rgba(0,0,0,.8);
+      }
+      .ornament { display: flex; align-items: center; gap: .7rem; margin: 1.15rem 0 0; color: var(--gold-soft); }
+      .ornament::before, .ornament::after { content: ""; height: 1px; width: 3.2rem; background: currentColor; opacity: .75; }
+      .ornament svg { width: 18px; height: 18px; fill: currentColor; }
+
+      .reveal {
+        opacity: 0; transform: translateY(36px); filter: blur(6px);
+        transition: opacity 1.35s cubic-bezier(.22, 1, .36, 1),
+                    transform 1.35s cubic-bezier(.22, 1, .36, 1),
+                    filter 1.35s cubic-bezier(.22, 1, .36, 1);
+        will-change: opacity, transform;
+      }
+      .reveal.visible { opacity: 1; transform: none; filter: blur(0); }
+      /* zoom sangat perlahan pada foto agar terasa hidup, tidak kaku */
+      /* zoom lebih lambat & lembut, selaras auto-scroll yang diturunkan */
+      .slide .bg { animation: kenburns 24s ease-in-out infinite alternate; will-change: transform; }
+      @keyframes kenburns {
+        from { transform: scale(1.015); }
+        to { transform: scale(1.05) translateY(-.6%); }
+      }
+      .reveal.d1 { transition-delay: .18s; }
+      .reveal.d2 { transition-delay: .36s; }
+
+      .signature {
+        font-family: "Great Vibes", cursive; font-size: calc(var(--fw) * .082); color: var(--gold-soft);
+        margin: 1.6rem 0 0; line-height: 1.2;
+      }
+      .closing-actions { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: center; margin-top: 2.2rem; }
+      .btn {
+        padding: .8rem 1.7rem; border-radius: 999px; font-size: .98rem; font-weight: 700;
+        border: 1px solid var(--gold-soft);
+        background: linear-gradient(180deg, #a83e5c, #7e2a47); color: #fff;
+        box-shadow: 0 10px 28px rgba(0,0,0,.4);
+      }
+      .btn.ghost { background: transparent; color: var(--gold-soft); box-shadow: none; }
+      .btn:active { transform: scale(.97); }
+
+      /* ---------- kontrol melayang ---------- */
+      #controls {
+        position: fixed; right: 1rem; z-index: 55;
+        bottom: calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        display: none; flex-direction: row; gap: .6rem;
+      }
+      body.opened #controls { display: flex; animation: rise .6s ease both; }
+      @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+      .ctl {
+        width: 3rem; height: 3rem; border-radius: 50%;
+        display: grid; place-items: center;
+        border: 1px solid rgba(230,207,154,.8);
+        background: rgba(61,20,40,.78); color: var(--gold-soft);
+        backdrop-filter: blur(6px);
+        box-shadow: 0 8px 24px rgba(0,0,0,.4);
+      }
+      .ctl svg { width: 21px; height: 21px; fill: currentColor; }
+      .ctl .off { display: none; }
+      .ctl.muted .on { display: none; }
+      .ctl.muted .off { display: block; }
+      .ctl.spinning svg.note { animation: spin 3.2s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      #dots {
+        position: fixed; right: .35rem; top: 50%; transform: translateY(-50%);
+        z-index: 55; display: none; flex-direction: column;
+      }
+      body.opened #dots { display: flex; animation: fadein .6s ease both; }
+      @keyframes fadein { from { opacity: 0; } }
+      #dots button {
+        width: 2.25rem; height: 2.25rem; min-height: 2.25rem;
+        background: none; border: none; display: grid; place-items: center; padding: 0;
+      }
+      #dots i {
+        width: 8px; height: 8px; border-radius: 50%;
+        background: rgba(255,248,245,.45); border: 1px solid rgba(61,20,40,.35);
+        transition: all .35s;
+      }
+      #dots button.active i { background: var(--gold); height: 22px; border-radius: 99px; }
+
+      /* frame selalu 9:16 di viewport apa pun, jadi crop foto tidak
+         perlu lagi digeser per lebar layar. Hanya bila frame memenuhi
+         tinggi layar (rasio layar mendekati 9:16) tombol melayang
+         menimpa frame, jadi teks diberi ruang bawah ekstra. */
+      @media (min-aspect-ratio: 9 / 16) and (max-aspect-ratio: 4 / 5) {
+        .slide .content { padding-bottom: calc(4.6rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+        #slide-1 .content { padding-bottom: calc(4.4rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+        .cover-inner { padding-bottom: calc(2.4rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+      }
+      @media (max-height: 560px) {
+        .cover-title { font-size: 2.6rem; }
+        .cover-sub { font-size: .98rem; }
+        #open-btn { margin-top: 1.1rem; }
+        .slide .content { padding-top: 1rem; padding-bottom: 1.2rem; }
+        .slide h2 { font-size: 2.3rem; margin-bottom: .45rem; }
+        .slide p.lead { font-size: .94rem; line-height: 1.55; }
+        .ornament { margin-top: .7rem; }
+        .signature { font-size: 1.55rem; margin-top: .8rem; }
+        .photo-rect { top: 4%; }
+        #slide-4 .content { padding-bottom: 1.2rem; }
+        .closing-actions { margin-top: 1rem; }
+        .btn { padding: .6rem 1.3rem; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .petal, #open-btn, .ctl.spinning svg.note,
+        .slide .bg, .cover-inner > * { animation: none; }
+        .reveal { opacity: 1; transform: none; transition: none; }
+        .door { transition-duration: .3s; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="progress"></div>
+    <div id="petals" aria-hidden="true"></div>
+
+    <!-- rumpun bunga sudut untuk bingkai persegi panjang slide terakhir -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <g id="flower-corner">
+          <!-- daun -->
+          <path d="M8 44 Q-2 22 14 8 Q22 30 8 44Z" fill="#5c7a4e"/>
+          <path d="M44 8 Q22 -2 8 14 Q30 22 44 8Z" fill="#47603c"/>
+          <path d="M70 20 Q58 4 42 6 Q52 22 70 20Z" fill="#5c7a4e" opacity=".85"/>
+          <path d="M20 70 Q4 58 6 42 Q22 52 20 70Z" fill="#47603c" opacity=".85"/>
+          <path d="M34 40 Q18 38 10 26 Q26 24 34 40Z" fill="#6d8a5c"/>
+          <path d="M40 34 Q38 18 26 10 Q24 26 40 34Z" fill="#5c7a4e"/>
+          <!-- mawar utama di sudut -->
+          <g>
+            <circle cx="15" cy="15" r="10" fill="#c96f83"/>
+            <circle cx="37" cy="15" r="10" fill="#c96f83"/>
+            <circle cx="15" cy="37" r="10" fill="#bd6379"/>
+            <circle cx="37" cy="37" r="10" fill="#c96f83"/>
+            <circle cx="26" cy="26" r="15" fill="#d98a9b"/>
+            <circle cx="26" cy="26" r="10.5" fill="#e8b4bc"/>
+            <path d="M26 19 a7 7 0 1 1 -7 7 a5 5 0 1 0 5 -5 a3 3 0 1 1 -3 3" fill="none" stroke="#a83e5c" stroke-width="2.2" stroke-linecap="round"/>
+          </g>
+          <!-- mawar kecil sepanjang tepi atas & kiri -->
+          <g>
+            <circle cx="62" cy="15" r="9.5" fill="#d98a9b"/>
+            <circle cx="62" cy="15" r="6" fill="#f0c6cd"/>
+            <path d="M62 11 a4 4 0 1 1 -4 4 a2.6 2.6 0 1 0 2.6 -2.6" fill="none" stroke="#b4556e" stroke-width="1.8" stroke-linecap="round"/>
+          </g>
+          <g>
+            <circle cx="15" cy="62" r="9.5" fill="#d98a9b"/>
+            <circle cx="15" cy="62" r="6" fill="#f0c6cd"/>
+            <path d="M15 58 a4 4 0 1 1 -4 4 a2.6 2.6 0 1 0 2.6 -2.6" fill="none" stroke="#b4556e" stroke-width="1.8" stroke-linecap="round"/>
+          </g>
+          <!-- kuncup & aksen emas -->
+          <circle cx="80" cy="26" r="4.5" fill="#e8b4bc"/>
+          <circle cx="26" cy="80" r="4.5" fill="#e8b4bc"/>
+          <circle cx="50" cy="34" r="3" fill="#e6cf9a"/>
+          <circle cx="34" cy="50" r="3" fill="#e6cf9a"/>
+          <circle cx="76" cy="12" r="2.6" fill="#c9a24b"/>
+          <circle cx="12" cy="76" r="2.6" fill="#c9a24b"/>
+        </g>
+      </defs>
+    </svg>
+
+    <!-- ================= COVER ================= -->
+    <!-- GANTI NAMA / TANGGAL DI SINI -->
+    <div id="cover" role="dialog" aria-label="Cover kartu ucapan Hari Ibu">
+      <img class="ext" src="assets/slide-4.webp" alt="" aria-hidden="true" />
+      <div class="ext-shade" aria-hidden="true"></div>
+      <div class="frame cover-frame">
+      <div class="door left" aria-hidden="true"><img src="assets/slide-4.webp" alt="" /></div>
+      <div class="door right" aria-hidden="true"><img src="assets/slide-4.webp" alt="" /></div>
+      <div class="cover-inner">
+        <p class="cover-eyebrow">Sebuah Kartu Untuk</p>
+        <h1 class="cover-title">Ibu Tercinta</h1>
+        <p class="cover-sub">Untuk semua hal yang tak pernah sempat kuucapkan — terima kasih, Bu.</p>
+        <p class="cover-date">22 DESEMBER</p>
+        <button id="open-btn" type="button">
+          Buka Kartu
+        </button>
+      </div>
+      </div>
+    </div>
+
+    <!-- ================= ISI KARTU ================= -->
+    <main id="card">
+      <!-- Pembuka -->
+      <section class="slide" id="slide-1">
+        <img class="ext" src="assets/foto-ibu.jpg" alt="" aria-hidden="true" />
+        <div class="ext-shade" aria-hidden="true"></div>
+        <div class="frame">
+        <img class="bg" src="assets/foto-ibu.jpg" alt="Ibu tersenyum bahagia melihat kue berlilin dan minuman di depannya" />
+        <div class="shade" aria-hidden="true"></div>
+        <div class="content">
+          <h2 class="reveal">Untuk Ibu Tercinta</h2>
+          <p class="lead reveal d1">
+            Bu, mungkin aku jarang mengatakannya. Tapi setiap langkahku
+            hari ini ada karena doa dan pengorbananmu — yang tak pernah
+            sekali pun kau ceritakan.
+          </p>
+          <div class="ornament reveal d2" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 1.5 14.8 12 12 22.5 9.2 12Z"/></svg>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      <!-- Terima kasih -->
+      <section class="slide" id="slide-2">
+        <img class="ext" src="assets/foto-ibu-nenek.jpg" alt="" aria-hidden="true" />
+        <div class="ext-shade" aria-hidden="true"></div>
+        <div class="frame">
+        <img class="bg" src="assets/foto-ibu-nenek.jpg" alt="Ibu tersenyum memeluk nenek yang duduk di kursi, keduanya tersenyum ke kamera" />
+        <div class="shade" aria-hidden="true"></div>
+        <div class="content">
+          <h2 class="reveal">Terima Kasih, Ibu</h2>
+          <p class="lead reveal d1">
+            Terima kasih sudah selalu ada — di hari-hari baikku, dan
+            terutama di hari-hari terberatku. Kesabaranmu adalah hal
+            pertama yang kuingat setiap kali aku ingin menyerah.
+          </p>
+          <div class="ornament reveal d2" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 1.5 14.8 12 12 22.5 9.2 12Z"/></svg>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      <!-- Doa -->
+      <section class="slide" id="slide-3">
+        <img class="ext" src="assets/foto-keluarga.jpg" alt="" aria-hidden="true" />
+        <div class="ext-shade" aria-hidden="true"></div>
+        <div class="frame">
+        <img class="bg bg-blur" src="assets/foto-keluarga.jpg" alt="" aria-hidden="true" />
+        <img class="photo-main" src="assets/foto-keluarga.jpg" alt="Ibu tersenyum mengacungkan jempol dikelilingi keluarga di malam hari" />
+        <div class="shade" aria-hidden="true"></div>
+        <div class="content">
+          <h2 class="reveal">Doaku Untukmu</h2>
+          <p class="lead reveal d1">
+            Semoga Ibu sehat selalu, panjang umur, dan hatinya tenang.
+            Semoga semua lelahmu selama ini dibalas dengan kebahagiaan
+            yang memang layak kau terima.
+          </p>
+          <div class="ornament reveal d2" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 1.5 14.8 12 12 22.5 9.2 12Z"/></svg>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      <!-- Penutup: foto keluarga utuh dalam karangan bunga persegi panjang -->
+      <section class="slide" id="slide-4">
+        <img class="ext" src="assets/foto-keluarga-pohon.jpg" alt="" aria-hidden="true" />
+        <div class="ext-shade" aria-hidden="true"></div>
+        <div class="frame">
+        <img class="bg bg-blur" src="assets/foto-keluarga-pohon.jpg" alt="" aria-hidden="true" />
+        <div class="shade" aria-hidden="true"></div>
+        <div class="photo-rect reveal">
+          <div class="photo-inner">
+            <img src="assets/foto-keluarga-pohon.jpg" alt="Seluruh keluarga berfoto bersama di bawah pohon besar, ibu berbaju marun memeluk anak berbaju merah" />
+          </div>
+          <svg class="corner c-tl" viewBox="0 0 90 90" aria-hidden="true"><use href="#flower-corner"/></svg>
+          <svg class="corner c-tr" viewBox="0 0 90 90" aria-hidden="true"><use href="#flower-corner"/></svg>
+          <svg class="corner c-bl" viewBox="0 0 90 90" aria-hidden="true"><use href="#flower-corner"/></svg>
+          <svg class="corner c-br" viewBox="0 0 90 90" aria-hidden="true"><use href="#flower-corner"/></svg>
+        </div>
+        <div class="content">
+          <h2 class="reveal">Selamat Hari Ibu</h2>
+          <p class="lead reveal d1">
+            Aku bersyukur memilikimu, Bu. Aku sayang Ibu — hari ini,
+            besok, dan seterusnya.
+          </p>
+          <p class="signature reveal d2">Faris &amp; Feny</p>
+          <div class="closing-actions reveal d2">
+            <button class="btn" id="replay-btn" type="button">Putar Lagi dari Awal</button>
+            <button class="btn ghost" id="close-btn" type="button">Tutup Kartu</button>
+          </div>
+        </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- titik navigasi slide -->
+    <nav id="dots" aria-label="Navigasi bagian kartu">
+      <button type="button" data-target="slide-1" aria-label="Ke bagian pembuka"><i></i></button>
+      <button type="button" data-target="slide-2" aria-label="Ke bagian terima kasih"><i></i></button>
+      <button type="button" data-target="slide-3" aria-label="Ke bagian doa"><i></i></button>
+      <button type="button" data-target="slide-4" aria-label="Ke bagian penutup"><i></i></button>
+    </nav>
+
+    <!-- kontrol musik & auto-scroll -->
+    <div id="controls">
+      <button class="ctl" id="scroll-btn" type="button" aria-label="Jeda auto-scroll">
+        <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+        <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button class="ctl" id="music-btn" type="button" aria-label="Matikan musik">
+        <svg class="note on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+        <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6zM3 4.3 4.3 3 21 19.7 19.7 21z"/></svg>
+      </button>
+    </div>
+
+    <script>
+      (function () {
+        var cover = document.getElementById("cover");
+        var openBtn = document.getElementById("open-btn");
+        var scrollBtn = document.getElementById("scroll-btn");
+        var musicBtn = document.getElementById("music-btn");
+        var progress = document.getElementById("progress");
+        var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        /* ---------- kelopak bunga jatuh ---------- */
+        var petals = document.getElementById("petals");
+        if (!reduced) {
+          for (var i = 0; i < 10; i++) {
+            var p = document.createElement("span");
+            p.className = "petal";
+            var size = 8 + Math.random() * 9;
+            p.style.width = size + "px";
+            p.style.height = size + "px";
+            p.style.left = Math.random() * 100 + "vw";
+            p.style.animationDuration = 15 + Math.random() * 11 + "s";
+            p.style.animationDelay = -Math.random() * 20 + "s";
+            p.style.opacity = 0.28 + Math.random() * 0.3;
+            petals.appendChild(p);
+          }
+        }
+
+        /* ---------- musik latar (kotak musik lembut, WebAudio) ----------
+           Nanti bisa diganti file lagu asli: tambahkan <audio> dan
+           panggil play() di startMusic(). */
+        var audioCtx = null, masterGain = null, musicTimer = null, step = 0;
+        var musicOn = true;
+        var manualMuted = false;     // dimatikan manual lewat tombol
+        var musicFadingOut = false;  // sedang fade-out lembut di penutup
+        var musicEndTimer = null, musicStopTimer = null;
+        var musicEndSuppressUntil = 0; // cegah fade-out saat replay dari bawah
+        // progresi akor mengharukan: Am – F – C – G (frekuensi nada dasar)
+        var chords = [
+          [220.0, 261.63, 329.63, 440.0],
+          [174.61, 220.0, 261.63, 349.23],
+          [261.63, 329.63, 392.0, 523.25],
+          [196.0, 246.94, 293.66, 392.0]
+        ];
+        var pattern = [0, 2, 1, 3, 2, 1, 2, 3]; // pola arpeggio per birama
+
+        function pluck(freq, time, vol) {
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0, time);
+          gain.gain.linearRampToValueAtTime(vol, time + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, time + 2.4);
+          osc.connect(gain).connect(masterGain);
+          osc.start(time);
+          osc.stop(time + 2.5);
+          // harmonik lembut ala kotak musik
+          var osc2 = audioCtx.createOscillator();
+          var gain2 = audioCtx.createGain();
+          osc2.type = "sine";
+          osc2.frequency.value = freq * 2;
+          gain2.gain.setValueAtTime(0, time);
+          gain2.gain.linearRampToValueAtTime(vol * 0.28, time + 0.015);
+          gain2.gain.exponentialRampToValueAtTime(0.0001, time + 1.15);
+          osc2.connect(gain2).connect(masterGain);
+          osc2.start(time);
+          osc2.stop(time + 1.25);
+        }
+
+        function pad(freq, time) {
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.value = freq / 2;
+          gain.gain.setValueAtTime(0, time);
+          gain.gain.linearRampToValueAtTime(0.045, time + 1.1);
+          gain.gain.linearRampToValueAtTime(0, time + 6.9);
+          osc.connect(gain).connect(masterGain);
+          osc.start(time);
+          osc.stop(time + 7);
+        }
+
+        function scheduleStep() {
+          var bar = Math.floor(step / pattern.length) % chords.length;
+          var idx = pattern[step % pattern.length];
+          var t = audioCtx.currentTime + 0.06;
+          pluck(chords[bar][idx] * 2, t, 0.13);
+          if (step % pattern.length === 0) pad(chords[bar][0], t);
+          if (step % 4 === 2) pluck(chords[bar][0], t, 0.07);
+          step++;
+        }
+
+        function startMusic() {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0;
+            // gema ruang lembut
+            var delay = audioCtx.createDelay(1);
+            delay.delayTime.value = 0.41; // setengah langkah nada baru
+            var fb = audioCtx.createGain();
+            fb.gain.value = 0.28;
+            var wet = audioCtx.createGain();
+            wet.gain.value = 0.22;
+            masterGain.connect(audioCtx.destination);
+            masterGain.connect(delay);
+            delay.connect(fb).connect(delay);
+            delay.connect(wet).connect(audioCtx.destination);
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          if (musicStopTimer) { clearTimeout(musicStopTimer); musicStopTimer = null; }
+          if (musicEndTimer) { clearTimeout(musicEndTimer); musicEndTimer = null; }
+          musicFadingOut = false;
+          fadeMusicTo(0.9, 3.2); // fade-in lembut
+          if (!musicTimer) {
+            scheduleStep();
+            /* tempo diturunkan selaras auto-scroll yang lebih lambat:
+               langkah nada 630ms -> 820ms, satu birama 5.04 -> 6.56 dtk,
+               satu putaran 4 akor 20.16 -> 26.24 dtk, berulang terus
+               (tidak habis sebelum slide terakhir) */
+            musicTimer = setInterval(scheduleStep, 820);
+          }
+          musicBtn.classList.remove("muted");
+          musicBtn.classList.add("spinning");
+          musicBtn.setAttribute("aria-label", "Matikan musik");
+          musicOn = true;
+        }
+
+        function fadeMusicTo(value, seconds) {
+          if (!audioCtx || !masterGain) return;
+          var t = audioCtx.currentTime;
+          masterGain.gain.cancelScheduledValues(t);
+          masterGain.gain.setValueAtTime(masterGain.gain.value, t);
+          masterGain.gain.linearRampToValueAtTime(value, t + seconds);
+        }
+
+        function musicButtonOff() {
+          musicBtn.classList.add("muted");
+          musicBtn.classList.remove("spinning");
+          musicBtn.setAttribute("aria-label", "Putar musik");
+        }
+
+        function stopMusic() {
+          musicOn = false;
+          musicFadingOut = false;
+          if (musicEndTimer) { clearTimeout(musicEndTimer); musicEndTimer = null; }
+          fadeMusicTo(0, 0.6); // berhenti halus, tidak mendadak
+          if (musicStopTimer) clearTimeout(musicStopTimer);
+          musicStopTimer = setTimeout(function () {
+            musicStopTimer = null;
+            if (musicOn) return;
+            if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+            if (audioCtx && audioCtx.state === "running") audioCtx.suspend();
+          }, 700);
+          musicButtonOff();
+        }
+
+        /* sampai di penutup: musik fade-out lembut +-7 dtk
+           (kurang lebih satu birama terakhir), lalu berhenti.
+           Scroll naik lagi sebelum selesai = fade dibatalkan. */
+        function maybeEndMusic() {
+          if (!opened || !musicOn || musicFadingOut || !audioCtx) return;
+          if (performance.now() < musicEndSuppressUntil) return;
+          var max = document.documentElement.scrollHeight - window.innerHeight;
+          if (window.scrollY < max - 2) return;
+          musicFadingOut = true;
+          fadeMusicTo(0, 7);
+          musicEndTimer = setTimeout(function () {
+            musicEndTimer = null;
+            if (!musicFadingOut) return;
+            musicFadingOut = false;
+            musicOn = false;
+            if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+            if (audioCtx && audioCtx.state === "running") audioCtx.suspend();
+            musicButtonOff();
+          }, 7200);
+        }
+
+        function cancelEndMusic() {
+          if (!musicFadingOut) return;
+          var max = document.documentElement.scrollHeight - window.innerHeight;
+          if (window.scrollY >= max - 40) return;
+          musicFadingOut = false;
+          if (musicEndTimer) { clearTimeout(musicEndTimer); musicEndTimer = null; }
+          fadeMusicTo(0.9, 2.5);
+        }
+
+        musicBtn.addEventListener("click", function () {
+          if (musicOn) { manualMuted = true; stopMusic(); }
+          else { manualMuted = false; startMusic(); }
+        });
+
+        /* ---------- auto-scroll perlahan ---------- */
+        var autoScroll = false;      // sedang berjalan?
+        var userPaused = false;      // dijeda manual lewat tombol
+        var idleUntil = 0;           // jeda sementara saat pengguna menyentuh layar
+        var lastTs = null;
+        var velocity = 0;            // kecepatan saat ini (di-ramp agar halus)
+        /* kecepatan diturunkan 44 -> 28 px/dtk (-36%): di layar
+           390x844 jarak scroll total 3x844=2532px, durasi auto-scroll
+           +-57.5 dtk -> +-90.4 dtk, tiap slide +-30 dtk */
+        var SPEED = 28;              // piksel per detik — lebih perlahan & tenang
+
+        function setScrollBtn() {
+          var paused = userPaused || !autoScroll;
+          scrollBtn.classList.toggle("muted", paused);
+          scrollBtn.setAttribute("aria-label", paused ? "Lanjutkan auto-scroll" : "Jeda auto-scroll");
+        }
+
+        function tick(ts) {
+          if (lastTs === null) lastTs = ts;
+          var dt = Math.min(ts - lastTs, 100) / 1000;
+          lastTs = ts;
+          var max = document.documentElement.scrollHeight - window.innerHeight;
+          var atBottom = window.scrollY >= max - 2;
+          if (autoScroll && atBottom && velocity < 1) {
+            autoScroll = false; // sampai di slide terakhir
+            setScrollBtn();
+          }
+          // akselerasi bertahap saat mulai; berhenti seketika saat dijeda /
+          // pengguna menyentuh layar, agar tidak melawan scroll manual
+          var canScroll = autoScroll && !userPaused && ts > idleUntil && !atBottom;
+          if (!canScroll) {
+            velocity = 0;
+          } else {
+            velocity += (SPEED - velocity) * Math.min(1, dt * 1.6);
+          }
+          if (velocity > 0.05 && !atBottom) {
+            window.scrollTo(0, Math.min(window.scrollY + velocity * dt, max));
+          }
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+
+        function beginAutoScroll(delay) {
+          if (reduced) { setScrollBtn(); return; }
+          setTimeout(function () {
+            autoScroll = true;
+            userPaused = false;
+            setScrollBtn();
+          }, delay || 0);
+        }
+
+        scrollBtn.addEventListener("click", function () {
+          if (!autoScroll) {
+            // sudah sampai bawah / belum jalan: mulai lagi dari posisi ini
+            autoScroll = true;
+            userPaused = false;
+          } else {
+            userPaused = !userPaused;
+          }
+          setScrollBtn();
+        });
+
+        // sentuhan / roda mouse pengguna: jeda sebentar, lalu lanjut sendiri
+        ["wheel", "touchmove"].forEach(function (ev) {
+          window.addEventListener(ev, function () {
+            idleUntil = performance.now() + 3500;
+          }, { passive: true });
+        });
+
+        /* ---------- buka / tutup cover ---------- */
+        var opened = false;
+        function openCard() {
+          if (opened) return;
+          opened = true;
+          startMusic(); // musik mulai tepat saat cover diklik (aturan browser)
+          cover.classList.add("opening");
+          document.body.classList.add("opened");
+          setTimeout(function () { cover.classList.add("gone"); }, 2150);
+          beginAutoScroll(1900); // mulai meluncur saat pintu hampir terbuka penuh
+        }
+        openBtn.addEventListener("click", openCard);
+        cover.addEventListener("click", openCard);
+
+        document.getElementById("replay-btn").addEventListener("click", function () {
+          musicEndSuppressUntil = performance.now() + 3000;
+          if (!manualMuted) startMusic(); // backsong mulai lagi dari awal putaran
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          idleUntil = performance.now() + 900;
+          beginAutoScroll(1000);
+        });
+
+        document.getElementById("close-btn").addEventListener("click", function () {
+          opened = false;
+          autoScroll = false;
+          manualMuted = false;
+          stopMusic();
+          cover.classList.remove("gone");
+          // paksa reflow agar animasi pintu menutup terlihat
+          void cover.offsetWidth;
+          cover.classList.remove("opening");
+          document.body.classList.remove("opened");
+          window.scrollTo(0, 0);
+          setScrollBtn();
+        });
+
+        /* ---------- reveal saat slide masuk layar ---------- */
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            if (en.isIntersecting) en.target.classList.add("visible");
+          });
+        }, { threshold: 0.25 });
+        document.querySelectorAll(".reveal").forEach(function (el) { io.observe(el); });
+
+        /* ---------- titik navigasi + progress ---------- */
+        var dots = Array.prototype.slice.call(document.querySelectorAll("#dots button"));
+        var slides = dots.map(function (d) { return document.getElementById(d.dataset.target); });
+        dots.forEach(function (d, i) {
+          d.addEventListener("click", function () {
+            idleUntil = performance.now() + 2500;
+            slides[i].scrollIntoView({ behavior: "smooth" });
+          });
+        });
+
+        function onScroll() {
+          var max = document.documentElement.scrollHeight - window.innerHeight;
+          progress.style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + "%";
+          var mid = window.scrollY + window.innerHeight / 2;
+          var active = 0;
+          slides.forEach(function (s, i) { if (s.offsetTop <= mid) active = i; });
+          dots.forEach(function (d, i) { d.classList.toggle("active", i === active); });
+          cancelEndMusic();
+          maybeEndMusic();
+        }
+        window.addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
+        setScrollBtn();
+      })();
+    </script>
+  </body>
+</html>
